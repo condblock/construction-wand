@@ -2,56 +2,53 @@ package com.balugaq.constructionwand.api.items;
 
 import com.balugaq.constructionwand.implementation.ConstructionWandPlugin;
 import com.balugaq.constructionwand.utils.WandUtil;
-import io.github.pylonmc.pylon.core.config.adapter.ConfigAdapter;
-import io.github.pylonmc.pylon.core.i18n.PylonArgument;
-import io.github.pylonmc.pylon.core.item.PylonItem;
-import io.github.pylonmc.pylon.core.item.base.PylonBlockInteractor;
-import io.github.pylonmc.pylon.core.util.gui.unit.UnitFormat;
-import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.github.pylonmc.rebar.config.adapter.ConfigAdapter;
+import io.github.pylonmc.rebar.i18n.RebarArgument;
+import io.github.pylonmc.rebar.item.RebarItem;
+import io.github.pylonmc.rebar.item.interfaces.BlockInteractRebarItemHandler;
+import io.github.pylonmc.rebar.util.gui.unit.UnitFormat;
 import lombok.Getter;
+import net.kyori.adventure.sound.Sound;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NullMarked;
 
 import java.util.List;
 
 /**
  * @author balugaq
- * @since 1.0
  */
 @NullMarked
 @Getter
-public class BreakingWand extends PylonItem implements Wand, PylonBlockInteractor {
-    private final int limitBlocks = getOrThrow("limit-blocks", ConfigAdapter.INT);
+public class BreakingWand extends RebarItem implements IWand, BlockInteractRebarItemHandler {
+    private final int limitBlocks = getOrThrow("limit-blocks", ConfigAdapter.INTEGER);
     private final boolean blockStrict = getOrThrow("block-strict", ConfigAdapter.BOOLEAN);
     private final boolean opOnly = getOrThrow("op-only", ConfigAdapter.BOOLEAN);
-    private final boolean allowHandlePylonBlock = getOrThrow("allow-handle-pylon-block", ConfigAdapter.BOOLEAN);
-    private final int durability = getOrThrow("durability", ConfigAdapter.INT);
-    private final int cooldownTicks = getOrThrow("cooldown-ticks", ConfigAdapter.INT);
+    private final boolean allowHandleRebarBlock = getOrThrow("allow-handle-pylon-block", ConfigAdapter.BOOLEAN);
+    private final int durability = getOrThrow("durability", ConfigAdapter.INTEGER);
+    private final int cooldownTicks = getOrThrow("cooldown-ticks", ConfigAdapter.INTEGER);
+    private final Sound sound = getOrThrow("sound", ConfigAdapter.SOUND);
 
     public BreakingWand(ItemStack stack) {
         super(stack);
-        if (durability > 0) {
-            stack.setData(DataComponentTypes.MAX_DAMAGE, durability);
-        } else {
-            stack.unsetData(DataComponentTypes.MAX_DAMAGE);
-        }
     }
 
     @Override
-    public void onUsedToClickBlock(PlayerInteractEvent event) {
+    public List<RebarArgument> getPlaceholders() {
+        return List.of(
+                RebarArgument.of("range", UnitFormat.BLOCKS.format(getLimitBlocks()))
+        );
+    }
+
+    @Override
+    public void onInteractWithBlock(@NotNull final PlayerInteractEvent event, @NotNull final EventPriority priority) {
         if (event.getHand() != EquipmentSlot.HAND) {
             return;
         }
 
         WandUtil.breakBlocks(ConstructionWandPlugin.getInstance(), event.getHand(), event.getPlayer(), this);
-    }
-
-    @Override
-    public List<PylonArgument> getPlaceholders() {
-        return List.of(
-                PylonArgument.of("range", UnitFormat.BLOCKS.format(getLimitBlocks()))
-        );
     }
 }

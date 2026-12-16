@@ -1,15 +1,16 @@
 package com.balugaq.constructionwand.utils;
 
 import com.balugaq.constructionwand.api.events.FakeBlockBreakEvent;
-import com.balugaq.constructionwand.api.items.Wand;
-import com.balugaq.constructionwand.api.providers.ItemProvider;
+import com.balugaq.constructionwand.api.items.IWand;
+import com.balugaq.constructionwand.api.providers.IItemProvider;
 import com.destroystokyo.paper.MaterialTags;
-import io.github.pylonmc.pylon.core.block.BlockStorage;
-import io.github.pylonmc.pylon.core.block.PylonBlock;
-import io.github.pylonmc.pylon.core.block.PylonBlockSchema;
-import io.github.pylonmc.pylon.core.item.PylonItem;
-import io.github.pylonmc.pylon.core.item.PylonItemSchema;
-import io.github.pylonmc.pylon.core.registry.PylonRegistry;
+import io.github.pylonmc.rebar.block.BlockStorage;
+import io.github.pylonmc.rebar.block.RebarBlock;
+import io.github.pylonmc.rebar.block.RebarBlockSchema;
+import io.github.pylonmc.rebar.item.RebarItem;
+import io.github.pylonmc.rebar.item.RebarItemSchema;
+import io.github.pylonmc.rebar.item.research.Research;
+import io.github.pylonmc.rebar.registry.RebarRegistry;
 import org.bukkit.Axis;
 import org.bukkit.Bukkit;
 import org.bukkit.FluidCollisionMode;
@@ -29,7 +30,6 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.ItemType;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Range;
 import org.jspecify.annotations.NullMarked;
@@ -46,7 +46,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * @author balugaq
- * @since 1.0
  */
 @NullMarked
 @SuppressWarnings({"unused", "deprecation"})
@@ -64,7 +63,7 @@ public class WandUtil {
 
 
     public static Set<Location> getBuildingLocations(Player player, int limitBlocks, @Nullable Axis onlyAxis,
-                                                     boolean blockStrict) {
+                                                     boolean blockStrict, boolean isAllowHandleRebarBlock) {
         if (limitBlocks <= 0) {
             return new HashSet<>();
         }
@@ -80,7 +79,7 @@ public class WandUtil {
         }
         BlockFace lookingFacing = getLookingFacing(originalFacing);
 
-        return getLocations(lookingBlock, lookingFacing, limitBlocks, onlyAxis, blockStrict);
+        return getLocations(lookingBlock, lookingFacing, limitBlocks, onlyAxis, blockStrict, isAllowHandleRebarBlock);
     }
 
     public static BlockFace getLookingFacing(BlockFace originalFacing) {
@@ -99,8 +98,8 @@ public class WandUtil {
 
     @SuppressWarnings("DuplicatedCode")
     public static Set<Location> getLocations(Block lookingBlock, BlockFace lookingFacing, int limitBlocks,
-                                             @Nullable Axis onlyAxis, boolean blockStrict) {
-        Set<Location> rawLocations = getRawLocations(lookingBlock, lookingFacing, limitBlocks, onlyAxis, blockStrict);
+                                             @Nullable Axis onlyAxis, boolean blockStrict, boolean isAllowHandleRebarBlock) {
+        Set<Location> rawLocations = getRawLocations(lookingBlock, lookingFacing, limitBlocks, onlyAxis, blockStrict, true, isAllowHandleRebarBlock);
         Set<Location> outwardLocations = new HashSet<>();
         for (Location location : rawLocations) {
             Location outwardLocation = location.clone().add(lookingFacing.getOppositeFace().getDirection());
@@ -129,22 +128,8 @@ public class WandUtil {
         return new HashSet<>(sortedLocations);
     }
 
-    public static Set<Location> getRawLocations(Block lookingBlock, BlockFace lookingFacing, int limitBlocks) {
-        return getRawLocations(lookingBlock, lookingFacing, limitBlocks, null);
-    }
-
     public static Set<Location> getRawLocations(Block lookingBlock, BlockFace lookingFacing, int limitBlocks,
-                                                @Nullable Axis onlyAxis) {
-        return getRawLocations(lookingBlock, lookingFacing, limitBlocks, onlyAxis, true);
-    }
-
-    public static Set<Location> getRawLocations(Block lookingBlock, BlockFace lookingFacing, int limitBlocks,
-                                                @Nullable Axis onlyAxis, boolean blockStrict) {
-        return getRawLocations(lookingBlock, lookingFacing, limitBlocks, onlyAxis, blockStrict, true);
-    }
-
-    public static Set<Location> getRawLocations(Block lookingBlock, BlockFace lookingFacing, int limitBlocks,
-                                                @Nullable Axis onlyAxis, boolean blockStrict, boolean checkOutward) {
+                                                @Nullable Axis onlyAxis, boolean blockStrict, boolean checkOutward, boolean allowRebar) {
         Set<Location> locations = new HashSet<>();
         Queue<Location> queue = new LinkedList<>();
         Location lookingLocation = lookingBlock.getLocation();
@@ -190,28 +175,36 @@ public class WandUtil {
             }
 
             Location queuedLocation = currentBlock.getLocation();
-            if (!locations.contains(queuedLocation)) {
-                locations.add(queuedLocation);
+            if (locations.contains(queuedLocation)) {
+                continue;
+            }
+            if (!allowRebar && BlockStorage.get(queuedLocation) != null) {
+                continue;
+            }
+            locations.add(queuedLocation);
 
-                for (BlockFace face : faces) {
-                    Block block = currentBlock.getRelative(face);
-                    if (!blockStrict || block.getType() == type) {
-                        Location location = block.getLocation();
-                        if (!locations.contains(location)) {
-                            if (checkOutward) {
-                                Block outwardBlock = block.getRelative(lookingFacing.getOppositeFace());
-                                Material outwardType = outwardBlock.getType();
-                                if (!outwardType.isAir() && outwardType != Material.WATER && outwardType != Material.LAVA) {
-                                    continue;
-                                }
-                            }
+            for (BlockFace face : faces) {
+                Block block = currentBlock.getRelative(face);
+                if (blockStrict && block.getType() != type) {
+                    continue;
+                }
 
-                            Location blockLocation = block.getLocation();
-                            if (manhattanDistance(lookingLocation, blockLocation) < limitBlocks) {
-                                queue.offer(blockLocation);
-                            }
-                        }
+                Location location = block.getLocation();
+                if (locations.contains(location)) {
+                    continue;
+                }
+
+                if (checkOutward) {
+                    Block outwardBlock = block.getRelative(lookingFacing.getOppositeFace());
+                    Material outwardType = outwardBlock.getType();
+                    if (!outwardType.isAir() && outwardType != Material.WATER && outwardType != Material.LAVA) {
+                        continue;
                     }
+                }
+
+                Location blockLocation = block.getLocation();
+                if (manhattanDistance(lookingLocation, blockLocation) < limitBlocks) {
+                    queue.offer(blockLocation);
                 }
             }
         }
@@ -227,22 +220,11 @@ public class WandUtil {
     }
 
     @SuppressWarnings("DuplicatedCode")
-    public static void placeBlocks(Plugin plugin, @Nullable EquipmentSlot hand, Player player, Wand wand) {
-        if (hand != null && hand != EquipmentSlot.HAND) {
-            return;
-        }
-
-        if (wand.isOpOnly() && !player.isOp()) {
-            return;
-        }
-
-        if (player.getGameMode() == GameMode.SPECTATOR) {
-            return;
-        }
-
-        if (wand.isDisabled()) {
-            return;
-        }
+    public static void placeBlocks(Plugin plugin, @Nullable EquipmentSlot hand, Player player, IWand wand) {
+        if ((hand != null && hand != EquipmentSlot.HAND)
+                || (wand.isOpOnly() && !player.isOp())
+                || (player.getGameMode() == GameMode.SPECTATOR)
+                || (wand.isDisabled())) return;
 
         Block lookingAtBlock = player.getTargetBlockExact(6, FluidCollisionMode.NEVER);
         if (lookingAtBlock == null || lookingAtBlock.getType() == Material.AIR) {
@@ -254,7 +236,7 @@ public class WandUtil {
             return;
         }
 
-        int playerHas = ItemProvider.getItemAmount(player, itemInHand, wand.getHandleableBlocks());
+        int playerHas = IItemProvider.getItemAmount(player, itemInHand, wand.getHandleableBlocks());
         if (playerHas == 0) {
             return;
         }
@@ -270,7 +252,8 @@ public class WandUtil {
         Set<Location> buildingLocations = WandUtil.getBuildingLocations(player, Math.min(wand.getHandleableBlocks(),
                                                                                          playerHas),
                                                                         WandUtil.getAxis(wandItem),
-                                                                        wand.isBlockStrict());
+                                                                        wand.isBlockStrict(),
+                                                                        wand.isAllowHandleRebarBlock());
 
         int consumed = 0;
 
@@ -286,59 +269,44 @@ public class WandUtil {
         }
 
         // I don't know why, but it must be run later, or it will create PlayerInteractEvent AGAIN!
-        Bukkit.getScheduler().runTaskLater(
-                plugin, () -> {
-                    for (Block block : blocks) {
-                        if (isMaterialStateCopyableToBuild(itemInHand)) {
-                            WorldUtils.copyBlockState(lookingAtBlock.getState(), block);
-                        } else {
-                            setBlock(block, itemInHand);
-                        }
-                        block.getState().update(true, true);
-                    }
-                }, 2
-        ); // The lagger the server is, the more delay it should take.
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            for (Block block : blocks) {
+                if (isMaterialStateCopyableToBuild(itemInHand)) {
+                    WorldUtils.copyBlockState(lookingAtBlock.getState(), block);
+                } else {
+                    setBlock(block, itemInHand);
+                }
+                block.getState().update(true, true);
+            }
+            player.playSound(wand.getSound());
+        }, 2); // The lagger the server is, the more delay it should take.
 
-        if (player.getGameMode() == GameMode.CREATIVE) {
+        if (player.getGameMode() == GameMode.CREATIVE)
             return;
-        }
 
-        ItemProvider.consumeItems(player, itemInHand, consumed);
+        wand.handleInteract(player, consumed);
+        IItemProvider.consumeItems(player, itemInHand, consumed);
         player.updateInventory();
     }
 
-    @SuppressWarnings({"ConstantValue", "DuplicatedCode"})
-    public static void breakBlocks(Plugin plugin, @Nullable EquipmentSlot hand, Player player, Wand wand) {
-        if (hand != null && hand != EquipmentSlot.HAND) {
-            return;
-        }
-
-        if (wand.isOpOnly() && !player.isOp()) {
-            return;
-        }
-
-        if (player.getGameMode() == GameMode.SPECTATOR) {
-            return;
-        }
-
-        if (wand.isDisabled()) {
-            return;
-        }
+    @SuppressWarnings("DuplicatedCode")
+    public static void breakBlocks(Plugin plugin, @Nullable EquipmentSlot hand, Player player, IWand wand) {
+        if ((hand != null && hand != EquipmentSlot.HAND)
+                || (wand.isOpOnly() && !player.isOp())
+                || (player.getGameMode() == GameMode.SPECTATOR)
+                || (wand.isDisabled())) return;
 
         Block lookingAtBlock = player.getTargetBlockExact(6, FluidCollisionMode.NEVER);
-        if (lookingAtBlock == null || lookingAtBlock.getType() == Material.AIR) {
+        if (lookingAtBlock == null || lookingAtBlock.getType() == Material.AIR)
             return;
-        }
 
         ItemStack item = getItemType(wand, lookingAtBlock);
-        if (isItemDisabledToBreak(item)) {
+        if (isItemDisabledToBreak(item))
             return;
-        }
 
         BlockFace originalFacing = player.getTargetBlockFace(6, FluidCollisionMode.NEVER);
-        if (originalFacing == null) {
+        if (originalFacing == null)
             return;
-        }
 
         Location lookingLocation = lookingAtBlock.getLocation();
         BlockFace lookingFacing = getBlockFaceAsCartesian(originalFacing);
@@ -346,7 +314,7 @@ public class WandUtil {
 
         Set<Location> rawLocations = WandUtil.getRawLocations(lookingAtBlock, lookingFacing,
                                                               wand.getHandleableBlocks(), getAxis(wandItem),
-                                                              wand.isBlockStrict(), true);
+                                                              wand.isBlockStrict(), true, wand.isAllowHandleRebarBlock());
 
         World world = lookingLocation.getWorld();
         Map<Location, Double> distances = new HashMap<>();
@@ -360,39 +328,31 @@ public class WandUtil {
         // sort by shortest distance
         Set<Location> locations = new HashSet<>(distances.keySet());
         List<Location> sortedLocations = locations.stream().sorted(Comparator.comparingDouble(distances::get)).toList();
-        Set<Location> result = new HashSet<>();
-        AtomicInteger count = new AtomicInteger(0);
-        sortedLocations.forEach(location -> {
-            if (count.incrementAndGet() > wand.getHandleableBlocks()) {
-                return;
-            }
-            result.add(location);
-        });
+        Set<BlockBreakEvent> result = new HashSet<>();
+        int count = 0;
+        for (Location location : sortedLocations) {
+            if (!canPlayerBreak(player, location)) continue;
 
-        Set<BlockBreakEvent> locationsToBreak = new HashSet<>();
-        for (Location location : result) {
             FakeBlockBreakEvent e2 = PermissionUtil.simulateBlockBreak(player, location.getBlock());
-            if (!e2.isCancelled()) {
-                locationsToBreak.add(e2);
+            if (e2.isCancelled()) continue;
+
+            if (++count > wand.getHandleableBlocks()) {
+                break;
             }
+            result.add(e2);
         }
+        wand.handleInteract(player, count);
 
         // I don't know why, but it must be run later, or it will create PlayerInteractEvent AGAIN!
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            for (BlockBreakEvent e2 : locationsToBreak) {
-                if (e2.isCancelled()) {
-                    continue;
-                }
-
+            for (BlockBreakEvent e2 : result) {
                 Block block = e2.getBlock();
-                if (block == null) {
-                    continue;
-                }
-
-                PylonBlock pylon = BlockStorage.get(block);
+                RebarBlock pylon = BlockStorage.get(block);
                 if (pylon != null) {
-                    BlockStorage.breakBlock(block);
-                    block.setType(Material.AIR);
+                    if (BlockStorage.breakBlock(block) == null) {
+                        wand.addDurability(1);
+                        continue;
+                    }
                 } else {
                     if (e2.isDropItems()) {
                         block.breakNaturally();
@@ -404,7 +364,8 @@ public class WandUtil {
                 BlockState state = block.getState();
                 state.update(true, true);
             }
-        }, 2);
+            player.playSound(wand.getSound());
+        }, 2); // The lagger the server is, the more delay it should take.
     }
 
     @Range(from = -1, to = Integer.MAX_VALUE)
@@ -420,7 +381,7 @@ public class WandUtil {
             return -1;
         }
 
-        int amount = ItemProvider.getItemAmount(player, item, ItemProvider.MODIFICATION_BLOCK_LIMIT);
+        int amount = IItemProvider.getItemAmount(player, item, IItemProvider.MODIFICATION_BLOCK_LIMIT);
         AtomicInteger filled = new AtomicInteger(0);
         WorldUtils.doWorldEdit(
                 startLocation, endLocation, location -> {
@@ -442,21 +403,22 @@ public class WandUtil {
                     filled.incrementAndGet();
                 }
         );
-        ItemProvider.consumeItems(player, item, filled.get());
+        IItemProvider.consumeItems(player, item, filled.get());
         player.updateInventory();
 
         return filled.get();
     }
 
+    // todo: full of shit
     @SuppressWarnings({"RedundantIfStatement", "DuplicatedCode"})
     public static boolean isItemDisabledToBreak(@Nullable ItemStack itemStack) {
         if (itemStack == null) return true;
-        PylonItem item = PylonItem.fromStack(itemStack);
+        RebarItem item = RebarItem.fromStack(itemStack);
         if (item != null) {
-            NamespacedKey block = item.getPylonBlock();
+            NamespacedKey block = item.getRebarBlock();
             if (block == null) return true;
-            if (PylonRegistry.BLOCKS.get(block) == null) return true;
-            if (isPylonBlockDisabledToBreak(block)) return true;
+            if (RebarRegistry.BLOCKS.get(block) == null) return true;
+            if (isRebarBlockDisabledToBreak(block)) return true;
         }
 
         Material material = itemStack.getType();
@@ -506,7 +468,6 @@ public class WandUtil {
         }
     }
 
-    @NotNull
     private static BlockFace getBlockFaceAsCartesian(BlockFace originalFacing) {
         // Seems here's a bug, but it works fine...
         BlockFace lookingFacing = originalFacing.getOppositeFace();
@@ -523,8 +484,9 @@ public class WandUtil {
         return lookingFacing;
     }
 
+    // todo: full of shit
     public static boolean isMaterialStateCopyableToBuild(ItemStack itemStack) {
-        PylonItem item = PylonItem.fromStack(itemStack);
+        RebarItem item = RebarItem.fromStack(itemStack);
         if (item != null) return false;
 
         Material material = itemStack.getType();
@@ -547,15 +509,16 @@ public class WandUtil {
                         || material.name().endsWith("_WALL");
     }
 
+    // todo: full of shit
     @SuppressWarnings({"RedundantIfStatement", "DuplicatedCode"})
     public static boolean isItemDisabledToBuild(@Nullable ItemStack itemStack) {
         if (itemStack == null) return true;
-        PylonItem item = PylonItem.fromStack(itemStack);
+        RebarItem item = RebarItem.fromStack(itemStack);
         if (item != null) {
-            NamespacedKey block = item.getPylonBlock();
+            NamespacedKey block = item.getRebarBlock();
             if (block == null) return true;
-            if (PylonRegistry.BLOCKS.get(block) == null) return true;
-            if (isPylonBlockDisabledToBuild(block)) return true;
+            if (RebarRegistry.BLOCKS.get(block) == null) return true;
+            if (isRebarBlockDisabledToBuild(block)) return true;
         }
 
         Material material = itemStack.getType();
@@ -667,7 +630,7 @@ public class WandUtil {
                         || material == Material.TRIPWIRE
                         || material == Material.CREAKING_HEART
 
-                        // Needs side block
+                        // Needs side block (sensitive blocks)
                         || material == Material.POINTED_DRIPSTONE
                         || material.name().endsWith("_BANNER")
                         || material == Material.LEVER
@@ -762,13 +725,13 @@ public class WandUtil {
     }
 
     @Nullable
-    public static ItemStack getItemType(Wand wand, Block block) {
-        if (wand.isAllowHandlePylonBlock()) {
-            PylonBlock pylon = BlockStorage.get(block);
+    public static ItemStack getItemType(IWand wand, Block block) {
+        if (wand.isAllowHandleRebarBlock()) {
+            RebarBlock pylon = BlockStorage.get(block);
             if (pylon != null) {
-                PylonItemSchema schema = pylon.getDefaultItem();
+                RebarItemSchema schema = pylon.getDefaultItem();
                 if (schema != null) {
-                    return schema.getItemStack();
+                    return schema.createNewItemStack();
                 }
             }
         }
@@ -789,12 +752,12 @@ public class WandUtil {
     }
 
     private static void setBlock(Block block, ItemStack itemStack) {
-        PylonItem item = PylonItem.fromStack(itemStack);
+        RebarItem item = RebarItem.fromStack(itemStack);
         if (item != null) {
             if (BlockStorage.get(block) != null) return;
-            NamespacedKey key = item.getPylonBlock();
+            NamespacedKey key = item.getRebarBlock();
             if (key != null) {
-                PylonBlockSchema schema = PylonRegistry.BLOCKS.get(key);
+                RebarBlockSchema schema = RebarRegistry.BLOCKS.get(key);
                 if (schema != null) {
                     block.setType(schema.getMaterial());
                     BlockStorage.placeBlock(block, key);
@@ -806,13 +769,36 @@ public class WandUtil {
         if (block.getType().isAir()) block.setType(itemStack.getType());
     }
 
-    private static boolean isPylonBlockDisabledToBuild(NamespacedKey block) {
+    private static boolean isRebarBlockDisabledToBuild(NamespacedKey block) {
         // todo
         return false;
     }
 
-    private static boolean isPylonBlockDisabledToBreak(NamespacedKey block) {
+    private static boolean isRebarBlockDisabledToBreak(NamespacedKey block) {
         // todo
         return false;
+    }
+
+    @Nullable
+    private static RebarItem getRebarItem(RebarItemSchema schema) {
+        try {
+            return (RebarItem) schema.getLoadConstructor$rebar().invoke(schema.createNewRebarItem());
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static boolean canPlayerBreak(Player player, Location location) {
+        var pylon = BlockStorage.get(location);
+        if (pylon != null) {
+            var defaultItem = pylon.getDefaultItem();
+            if (defaultItem != null) {
+                var rebarItem = getRebarItem(defaultItem);
+                if (rebarItem != null && !Research.canPlayerUse(player, rebarItem, false)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 }

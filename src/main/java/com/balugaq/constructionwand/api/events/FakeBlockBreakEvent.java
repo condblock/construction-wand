@@ -7,10 +7,9 @@ import org.jspecify.annotations.NullMarked;
 
 /**
  * @author balugaq
- * @since 1.0
  */
 @NullMarked
-public class FakeBlockBreakEvent extends BlockBreakEvent implements FakeEvent {
+public class FakeBlockBreakEvent extends BlockBreakEvent implements IFakeEvent {
     @SuppressWarnings("UnstableApiUsage")
     public FakeBlockBreakEvent(Block theBlock, Player player) {
         super(theBlock, player);

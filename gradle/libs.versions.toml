@@ -1,0 +1,13 @@
+[versions]
+paper = "1.21.8-R0.1-SNAPSHOT"
+rebar = "0.46.1-26.3"
+pylon = "0.44.0-26.3"
+lombok = "1.18.46"
+sefilib = "0.3.0"
+
+[libraries]
+paper-api = { group = "io.papermc.paper", name = "paper-api", version.ref = "paper" }
+rebar = { group = "io.github.pylonmc", name = "rebar", version.ref = "rebar" }
+pylon = { group = "io.github.pylonmc", name = "pylon", version.ref = "pylon" }
+lombok = { group = "org.projectlombok", name = "lombok", version.ref = "lombok" }
+sefilib = { group = "dev.sefiraat", name = "SefiLib", version.ref = "sefilib" }

@@ -1,6 +1,11 @@
 limit-blocks: 256
-block-strict: false
+block-strict: true
 op-only: false
 allow-handle-pylon-block: false
 durability: 6536
 cooldown-ticks: 0
+sound:
+  name: minecraft:block.creaking_heart.break
+  source: block
+  volume: 1.0
+  pitch: 1.0

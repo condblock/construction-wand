@@ -1,9 +1,14 @@
 package com.balugaq.constructionwand.core.listeners;
 
-import com.balugaq.constructionwand.api.items.Wand;
+import com.balugaq.constructionwand.api.items.IWand;
 import com.balugaq.constructionwand.implementation.ConstructionWandPlugin;
 import com.balugaq.constructionwand.utils.WandUtil;
-import io.github.pylonmc.pylon.core.item.PylonItem;
+import io.github.pylonmc.rebar.item.RebarItem;
+import io.github.pylonmc.rebar.registry.RebarRegistry;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.ItemLore;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Axis;
 import org.bukkit.ChatColor;
 import org.bukkit.Sound;
@@ -12,15 +17,12 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
-import java.util.List;
 
 /**
  * @author balugaq
- * @since 1.0
  */
 @SuppressWarnings("deprecation")
 @NullMarked
@@ -29,8 +31,8 @@ public class WandModeSwitchListener implements Listener {
     public void onWandModeSwitch(PlayerSwapHandItemsEvent event) {
         Player player = event.getPlayer();
         ItemStack itemInOffHand = event.getOffHandItem();
-        PylonItem wandLike = PylonItem.fromStack(itemInOffHand);
-        if (wandLike instanceof Wand) {
+        RebarItem wandLike = RebarItem.fromStack(itemInOffHand);
+        if (wandLike instanceof IWand) {
             Axis axis = WandUtil.getAxis(itemInOffHand);
             Axis nextAxis;
             if (axis == null) {
@@ -45,25 +47,25 @@ public class WandModeSwitchListener implements Listener {
             }
 
             WandUtil.setAxis(itemInOffHand, nextAxis);
-            ItemMeta meta = itemInOffHand.getItemMeta();
-            if (meta == null) {
+            ItemLore defaultLore = RebarRegistry.ITEMS.get(wandLike.getKey()).createNewItemStack().getData(DataComponentTypes.LORE);
+            if (defaultLore == null || defaultLore.lines().isEmpty()) {
                 return;
             }
 
-            List<String> defaultLore = wandLike.getStack().getItemMeta().getLore();
-            if (defaultLore == null) {
-                return;
-            }
-
-            List<String> lore = new ArrayList<>(defaultLore);
-            lore.add(ChatColor.GOLD + "Facing strict: " + (nextAxis == null ? "None" : nextAxis.name()));
-            meta.setLore(lore);
-            itemInOffHand.setItemMeta(meta);
+            var lore = new ArrayList<>(defaultLore.lines());
+            lore.add(Component.text()
+                 .color(TextColor.color(ChatColor.GOLD.asBungee().getColor().getRGB()))
+                 .append(Component.text("Facing strict: " + (nextAxis == null ? "None" : nextAxis.name())))
+                 .build());
+            itemInOffHand.setData(DataComponentTypes.LORE, ItemLore.lore(lore));
 
             player.getInventory().setItemInMainHand(itemInOffHand);
             event.setCancelled(true);
             ConstructionWandPlugin.getInstance().getDisplayManager().killDisplays(player.getUniqueId());
-            player.sendMessage(ChatColor.GOLD + "Switched facing to: " + (nextAxis == null ? "None" : nextAxis.name()));
+            player.sendMessage(Component.text()
+                   .color(TextColor.color(ChatColor.GOLD.asBungee().getColor().getRGB()))
+                   .append(Component.text("Switched facing to: " + (nextAxis == null ? "None" : nextAxis.name())))
+                   .build());
             player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0F, 1.0F);
         }
     }

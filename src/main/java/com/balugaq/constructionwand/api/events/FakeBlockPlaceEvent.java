@@ -10,10 +10,9 @@ import org.jspecify.annotations.NullMarked;
 
 /**
  * @author balugaq
- * @since 1.0
  */
 @NullMarked
-public class FakeBlockPlaceEvent extends BlockPlaceEvent implements FakeEvent {
+public class FakeBlockPlaceEvent extends BlockPlaceEvent implements IFakeEvent {
     @SuppressWarnings("UnstableApiUsage")
     public FakeBlockPlaceEvent(Block placedBlock, BlockState replacedBlockState, Block placedAgainst,
                                ItemStack itemInHand, Player thePlayer, boolean canBuild, EquipmentSlot hand) {

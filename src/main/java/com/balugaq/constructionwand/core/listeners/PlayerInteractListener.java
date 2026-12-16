@@ -1,7 +1,7 @@
 package com.balugaq.constructionwand.core.listeners;
 
-import com.balugaq.constructionwand.api.items.Wand;
-import io.github.pylonmc.pylon.core.item.PylonItem;
+import com.balugaq.constructionwand.api.items.IWand;
+import io.github.pylonmc.rebar.item.RebarItem;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
@@ -19,7 +19,6 @@ import org.jspecify.annotations.NullMarked;
  * will make player interact with main hand again. So this listener is important for playing building wand.
  *
  * @author balugaq
- * @since 1.0
  */
 @NullMarked
 public class PlayerInteractListener implements Listener {
@@ -27,8 +26,8 @@ public class PlayerInteractListener implements Listener {
     public void onPlayerInteract(PlayerInteractEvent event) {
         Player player = event.getPlayer();
         ItemStack itemInMainHand = player.getInventory().getItemInMainHand();
-        PylonItem pyItem = PylonItem.fromStack(itemInMainHand);
-        if (pyItem instanceof Wand) {
+        RebarItem pyItem = RebarItem.fromStack(itemInMainHand);
+        if (pyItem instanceof IWand) {
             ItemStack itemInOffHand = player.getInventory().getItemInOffHand();
             if (itemInOffHand != null && itemInOffHand.getType() != Material.AIR && itemInOffHand.getType().isBlock()) {
                 event.setCancelled(true);

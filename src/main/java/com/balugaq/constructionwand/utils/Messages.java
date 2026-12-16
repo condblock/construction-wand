@@ -1,6 +1,6 @@
 package com.balugaq.constructionwand.utils;
 
-import io.github.pylonmc.pylon.core.i18n.PylonArgument;
+import io.github.pylonmc.rebar.i18n.RebarArgument;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.ComponentLike;
 import net.kyori.adventure.translation.GlobalTranslator;
@@ -13,11 +13,10 @@ import java.util.Locale;
 
 /**
  * @author balugaq
- * @since 1.0
  */
 @NullMarked
 public class Messages {
-    public static final String PREFIX = "pylon.constructionwand.message.";
+    public static final String PREFIX = "constructionwand.message.";
 
     public static final Component NOT_SET_START_LOCATION = Component.translatable(PREFIX + "common.not-set-start-location");
     public static final Component NOT_SET_END_LOCATION = Component.translatable(PREFIX + "common.not-set-end-location");
@@ -39,7 +38,7 @@ public class Messages {
     // arg: %total% - Total selected blocks
     public static final String KEY_SET_END_LOCATION_WITH_RANGE = PREFIX + "common.set-end-location-with-range";
 
-    // arg: %material% - Translated material
+    // arg: %material% - Material
     public static final String KEY_SET_ITEM = PREFIX + "common.set-material";
 
     // arg: %blocks% - The number of blocks filled
@@ -51,24 +50,27 @@ public class Messages {
     // arg: %end-location% - Location
     public static final String KEY_END_LOCATION = PREFIX + "common.end-location";
 
-    // arg: %material% - Translated material
+    // arg: %material% - Material
     public static final String KEY_NO_ENOUGH_ITEMS = PREFIX + "common.no-enough-items";
 
+    // arg: %material% - Material
+    public static final String KEY_MATERIAL = PREFIX + "common.material";
+
     public static Component arguments(@Nullable Locale locale, String translationKey, Object... args) {
-        List<PylonArgument> pargs = new ArrayList<>();
+        List<RebarArgument> pargs = new ArrayList<>();
         for (int i = 0; i <= args.length / 2; i += 2) {
             String argkey = args[i].toString();
             Object object = args[i + 1];
             switch (object) {
-                case ComponentLike componentLike -> pargs.add(PylonArgument.of(argkey, componentLike));
-                case String string -> pargs.add(PylonArgument.of(argkey, string));
-                case Integer integer -> pargs.add(PylonArgument.of(argkey, integer));
-                case Long longValue -> pargs.add(PylonArgument.of(argkey, longValue));
-                case Double doubleValue -> pargs.add(PylonArgument.of(argkey, doubleValue));
-                case Float floatValue -> pargs.add(PylonArgument.of(argkey, floatValue));
-                case Boolean booleanValue -> pargs.add(PylonArgument.of(argkey, booleanValue));
-                case Character character -> pargs.add(PylonArgument.of(argkey, character));
-                case Number number -> pargs.add(PylonArgument.of(argkey, number.intValue()));
+                case ComponentLike componentLike -> pargs.add(RebarArgument.of(argkey, componentLike));
+                case String string -> pargs.add(RebarArgument.of(argkey, string));
+                case Integer integer -> pargs.add(RebarArgument.of(argkey, integer));
+                case Long longValue -> pargs.add(RebarArgument.of(argkey, longValue));
+                case Double doubleValue -> pargs.add(RebarArgument.of(argkey, doubleValue));
+                case Float floatValue -> pargs.add(RebarArgument.of(argkey, floatValue));
+                case Boolean booleanValue -> pargs.add(RebarArgument.of(argkey, booleanValue));
+                case Character character -> pargs.add(RebarArgument.of(argkey, character));
+                case Number number -> pargs.add(RebarArgument.of(argkey, number.intValue()));
                 default -> {
                 }
             }

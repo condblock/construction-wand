@@ -3,155 +3,107 @@ package com.balugaq.constructionwand.core.managers;
 import com.balugaq.constructionwand.api.items.BreakingWand;
 import com.balugaq.constructionwand.api.items.BuildingWand;
 import com.balugaq.constructionwand.api.items.FillWand;
+import com.balugaq.constructionwand.api.items.IWand;
 import com.balugaq.constructionwand.utils.KeyUtil;
-import io.github.pylonmc.pylon.core.content.guide.PylonGuide;
-import io.github.pylonmc.pylon.core.guide.pages.base.SimpleStaticGuidePage;
-import io.github.pylonmc.pylon.core.item.PylonItem;
-import io.github.pylonmc.pylon.core.item.builder.ItemStackBuilder;
+import io.github.pylonmc.rebar.config.ConfigSection;
+import io.github.pylonmc.rebar.config.adapter.ConfigAdapter;
+import io.github.pylonmc.rebar.content.guide.RebarGuide;
+import io.github.pylonmc.rebar.guide.button.PageButton;
+import io.github.pylonmc.rebar.guide.pages.base.SimpleStaticGuidePage;
+import io.github.pylonmc.rebar.item.RebarItem;
+import io.github.pylonmc.rebar.item.builder.ItemStackBuilder;
+import net.kyori.adventure.key.KeyPattern;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
-import org.jetbrains.annotations.NotNull;
+import org.intellij.lang.annotations.Subst;
 import org.jspecify.annotations.NullMarked;
 
 /**
  * @author balugaq
- * @since 1.0
  */
 @NullMarked
 public class WandSetup implements IManager {
-    public static final SimpleStaticGuidePage MAIN;
+    public static final PageButton MAIN_BUTTON;
+    public static final SimpleStaticGuidePage MAIN_PAGE;
 
     static {
-        MAIN = new SimpleStaticGuidePage(key("construction-wand"), Material.BLAZE_ROD);
+        MAIN_PAGE = new SimpleStaticGuidePage(key("construction-wand"));
+        MAIN_BUTTON = new PageButton(Material.BLAZE_ROD, MAIN_PAGE);
     }
 
     public static NamespacedKey key(String key) {
         return KeyUtil.newKey(key);
     }
 
-    public static void registerWand(
-            Class<? extends PylonItem> clazz,
-            NamespacedKey key,
+    public static <T extends RebarItem & IWand> void registerWand(
+            Class<T> clazz,
+            @KeyPattern.Value String key,
             Material material) {
-        ItemStack item = ItemStackBuilder.pylon(material, key).build();
-        PylonItem.register(clazz, item);
-        MAIN.addItem(item);
+        NamespacedKey nKey = KeyUtil.newKey(key);
+        ItemStackBuilder builder = ItemStackBuilder.rebar(material, nKey);
+        int durability = ConfigSection.fromSettings(nKey).get("durability", ConfigAdapter.INTEGER, -1);
+        if (durability > 0) {
+            builder.durability(durability);
+        }
+        ItemStack item = builder.build();
+        RebarItem.register(clazz, item);
+        MAIN_PAGE.addItem(item);
     }
 
     public static void registerBuildingWand(
-            NamespacedKey key,
+            @Subst("type") String key,
             Material material) {
         registerWand(
                 BuildingWand.class,
-                key,
+                "building-wand-" + key,
                 material
         );
     }
 
     public static void registerBreakingWand(
-            @NotNull NamespacedKey key,
-            @NotNull Material material) {
+            @Subst("type") String key,
+            Material material) {
         registerWand(
                 BreakingWand.class,
-                key,
+                "breaking-wand-" + key,
                 material
         );
     }
 
-    public static void registerFillWand(
-            NamespacedKey key,
+    private void registerFillWand(
+            @Subst("type") String key,
             Material material) {
         registerWand(
                 FillWand.class,
-                key,
+                "fill-wand-" + key,
                 material
         );
-
-        PylonItem.fromStack(ItemStackBuilder.pylon(material, key).build());
     }
 
     @Override
     public void setup() {
-        PylonGuide.getRootPage().addPage(MAIN);
+        RebarGuide.getRootPage().addButton(MAIN_BUTTON);
 
-        registerBuildingWand(
-                key("building-wand-common"),
-                Material.STONE_SWORD
-        );
-        registerBuildingWand(
-                key("building-wand-rare"),
-                Material.IRON_SWORD
-        );
-        registerBuildingWand(
-                key("building-wand-epic"),
-                Material.GOLDEN_SWORD
-        );
+        registerBuildingWand("common", Material.STONE_SWORD);
+        registerBuildingWand("rare", Material.IRON_SWORD);
+        registerBuildingWand("epic", Material.GOLDEN_SWORD);
+        registerBuildingWand("cheat", Material.NETHERITE_SWORD);
 
-        registerBuildingWand(
-                key("building-wand-cheat"),
-                Material.NETHERITE_SWORD
-        );
+        registerBuildingWand("block-strict-common", Material.STONE_SWORD);
+        registerBuildingWand("block-strict-rare", Material.IRON_SWORD);
+        registerBuildingWand("block-strict-epic", Material.GOLDEN_SWORD);
+        registerBuildingWand("block-strict-cheat", Material.NETHERITE_SWORD);
 
-        registerBuildingWand(
-                key("building-wand-block-strict-common"),
-                Material.STONE_SWORD
-        );
-
-        registerBuildingWand(
-                key("building-wand-block-strict-rare"),
-                Material.IRON_SWORD
-        );
-
-        registerBuildingWand(
-                key("building-wand-block-strict-epic"),
-                Material.GOLDEN_SWORD
-        );
-
-        registerBuildingWand(
-                key("building-wand-block-strict-cheat"),
-                Material.NETHERITE_SWORD
-        );
-
-        registerBreakingWand(
-                key("breaking-wand-common"),
-                Material.STONE_SWORD
-        );
-
-        registerBreakingWand(
-                key("breaking-wand-rare"),
-                Material.IRON_SWORD
-        );
-
-        registerBreakingWand(
-                key("breaking-wand-epic"),
-                Material.GOLDEN_SWORD
-        );
-
-        registerBreakingWand(
-                key("breaking-wand-cheat"),
-                Material.NETHERITE_SWORD
-        );
-
-        registerFillWand(
-                key("fill-wand-common"),
-                Material.STONE_SWORD
-        );
-
-        registerFillWand(
-                key("fill-wand-rare"),
-                Material.IRON_SWORD
-        );
-
-        registerFillWand(
-                key("fill-wand-epic"),
-                Material.GOLDEN_SWORD
-        );
-
-        registerFillWand(
-                key("fill-wand-cheat"),
-                Material.NETHERITE_SWORD
-        );
+        registerBreakingWand("common", Material.STONE_SWORD);
+        registerBreakingWand("rare", Material.IRON_SWORD);
+        registerBreakingWand("epic", Material.GOLDEN_SWORD);
+        registerBreakingWand("cheat", Material.NETHERITE_SWORD);
+        
+        registerFillWand("common", Material.STONE_SWORD);
+        registerFillWand("rare", Material.IRON_SWORD);
+        registerFillWand("epic", Material.GOLDEN_SWORD);
+        registerFillWand("cheat", Material.NETHERITE_SWORD);
     }
 
     @Override

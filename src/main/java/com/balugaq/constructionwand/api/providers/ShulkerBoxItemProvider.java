@@ -17,11 +17,10 @@ import java.util.List;
 
 /**
  * @author balugaq
- * @since 1.0
  */
 @SuppressWarnings("DuplicatedCode")
 @NullMarked
-public class ShulkerBoxItemProvider implements ItemProvider {
+public class ShulkerBoxItemProvider implements IItemProvider {
     /**
      * The plugin that this item provider is from
      *
@@ -53,7 +52,6 @@ public class ShulkerBoxItemProvider implements ItemProvider {
         }
 
         int existing = 0;
-        target = target.asOne();
         for (ItemStack itemStack : player.getInventory().getContents()) {
             if (itemStack == null || itemStack.getType() == Material.AIR) {
                 continue;
@@ -140,21 +138,23 @@ public class ShulkerBoxItemProvider implements ItemProvider {
                     continue;
                 }
 
-                if (stack.isSimilar(target)) {
-                    int exist = stack.getAmount();
-                    if (amount >= exist) {
-                        stack.setAmount(0);
-                        total += exist;
-                        amount -= exist;
-                    } else {
-                        stack.setAmount(exist - amount);
-                        total += amount;
-                        amount = 0;
-                    }
+                if (!stack.isSimilar(target)) {
+                    continue;
+                }
 
-                    if (amount == 0) {
-                        break;
-                    }
+                int exist = stack.getAmount();
+                if (amount >= exist) {
+                    stack.setAmount(0);
+                    total += exist;
+                    amount -= exist;
+                } else {
+                    stack.setAmount(exist - amount);
+                    total += amount;
+                    amount = 0;
+                }
+
+                if (amount == 0) {
+                    break;
                 }
             }
 

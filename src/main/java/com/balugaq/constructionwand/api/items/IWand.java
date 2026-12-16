@@ -1,11 +1,15 @@
 package com.balugaq.constructionwand.api.items;
 
-import io.github.pylonmc.pylon.core.config.Settings;
-import io.github.pylonmc.pylon.core.config.adapter.ConfigAdapter;
+import io.github.pylonmc.rebar.config.ConfigSection;
+import io.github.pylonmc.rebar.config.adapter.ConfigAdapter;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import net.kyori.adventure.sound.Sound;
+import org.bukkit.GameMode;
 import org.bukkit.Keyed;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.checkerframework.checker.index.qual.Positive;
 import org.jetbrains.annotations.Range;
 import org.jspecify.annotations.NullMarked;
 
@@ -14,11 +18,10 @@ import java.util.Map;
 
 /**
  * @author balugaq
- * @since 1.0
  */
 @SuppressWarnings("SameReturnValue")
 @NullMarked
-public interface Wand extends Keyed {
+public interface IWand extends Keyed {
     Map<NamespacedKey, Map<String, Object>> CACHE = new HashMap<>();
 
     boolean isBlockStrict();
@@ -29,7 +32,7 @@ public interface Wand extends Keyed {
 
     int getLimitBlocks();
 
-    boolean isAllowHandlePylonBlock();
+    boolean isAllowHandleRebarBlock();
 
     @Range(from = -1, to = Integer.MAX_VALUE)
     int getDurability();
@@ -38,14 +41,29 @@ public interface Wand extends Keyed {
 
     int getCooldownTicks();
 
+    Sound getSound();
+
+    @Positive
     default int getHandleableBlocks() {
-        return Math.max(getLimitBlocks(), getDurability());
+        if (getDurability() > 0) {
+            return Math.min(getLimitBlocks(), getDurability());
+        } else {
+            return getLimitBlocks();
+        }
     }
 
     default void handleInteract(Player player, int blocks) {
-        getStack().damage(blocks, player);
+        if (!player.isOp() && player.getGameMode() != GameMode.CREATIVE) {
+            getStack().damage(blocks, player);
+        }
         if (getCooldownTicks() > 0) {
             player.setCooldown(getStack(), getCooldownTicks());
+        }
+    }
+
+    default void addDurability(int durability) {
+        if (getStack().hasData(DataComponentTypes.DAMAGE)) {
+            getStack().setData(DataComponentTypes.DAMAGE, Math.max(0, getStack().getData(DataComponentTypes.DAMAGE) - durability));
         }
     }
 
@@ -60,8 +78,10 @@ public interface Wand extends Keyed {
             return (T) CACHE.get(ik).get(key);
         }
 
-        T v = Settings.get(ik).getOrThrow(key, adapter);
+        T v = getSettings().getOrThrow(key, adapter);
         CACHE.get(ik).put(key, v);
         return v;
     }
+
+    ConfigSection getSettings();
 }

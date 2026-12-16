@@ -3,6 +3,7 @@ package com.balugaq.constructionwand.utils;
 import com.balugaq.constructionwand.core.managers.ConfigManager;
 import com.balugaq.constructionwand.implementation.ConstructionWandPlugin;
 import lombok.experimental.UtilityClass;
+import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -11,43 +12,34 @@ import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NullMarked;
 
 import java.util.Arrays;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * @author balugaq
- * @since 1.0
  */
-@SuppressWarnings({"unused", "CallToPrintStackTrace", "deprecation"})
+@SuppressWarnings({"unused", "CallToPrintStackTrace"})
 @UtilityClass
 @NullMarked
 public class Debug {
-    private static final JavaPlugin plugin = ConstructionWandPlugin.getInstance();
-    private static final String debugPrefix = "[Debug] ";
+    private static @Nullable JavaPlugin plugin = null;
+    private static final Queue<String> buffer = new ConcurrentLinkedQueue<>();
 
-    public static void debug(@Nullable Object... objects) {
-        StringBuilder sb = new StringBuilder();
-        for (Object obj : objects) {
-            if (obj == null) {
-                sb.append("null");
-            } else {
-                sb.append(obj);
+    public static void init() {
+        Bukkit.getScheduler().runTaskTimerAsynchronously(ConstructionWandPlugin.getInstance(), () -> {
+            while (!buffer.isEmpty()) {
+                log0(buffer.poll());
             }
-        }
-        debug(sb.toString());
+        }, 1, 1);
     }
 
     public static void debug(Object object) {
         debug(object.toString());
     }
 
-    public static void debug(String... messages) {
-        for (String message : messages) {
-            debug(message);
-        }
-    }
-
     public static void debug(String message) {
         if (ConfigManager.debug()) {
-            log(debugPrefix + message);
+            log("[Debug] " + message);
         }
     }
 
@@ -70,27 +62,19 @@ public class Debug {
     }
 
     public static void sendMessage(@NotNull Player player, String message) {
-        player.sendMessage("[" + plugin.getLogger().getName() + "]" + message);
+        player.sendMessage("[" + getPlugin().getLogger().getName() + "]" + message);
     }
 
     public static void dumpStack() {
         Thread.dumpStack();
     }
 
-    public static void log(@Nullable Object @Nullable ... object) {
-        log(Arrays.toString(object));
-    }
-
     public static void log(Object object) {
         log(object.toString());
     }
 
-    public static void log(@Nullable String @Nullable ... messages) {
-        log(Arrays.toString(messages));
-    }
-
     public static void log(String message) {
-        plugin.getLogger().info(ChatColor.translateAlternateColorCodes('&', message));
+        buffer.add(message);
     }
 
     public static void log(Throwable e) {
@@ -99,5 +83,28 @@ public class Debug {
 
     public static void log() {
         log("");
+    }
+
+    public static void severe(Throwable e) {
+        log(e);
+    }
+
+    public static void severe(String message) {
+        log("&c[SEVERE] " + message);
+    }
+
+    public static void severe(Object object) {
+        severe(object.toString());
+    }
+
+    private static void log0(String message) {
+        getPlugin().getLogger().info(message);
+    }
+
+    public static JavaPlugin getPlugin() {
+        if (plugin == null) {
+            plugin = ConstructionWandPlugin.getInstance();
+        }
+        return plugin;
     }
 }
